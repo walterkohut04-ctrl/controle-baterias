@@ -1,7 +1,7 @@
 {
-  "name": "Controle de Baterias",
-  "short_name": "Baterias",
-  "description": "Controle de venda de baterias com cálculo de margem, tabela de preços e documentos",
+  "name": "Controle Walter",
+  "short_name": "Controle Walter",
+  "description": "Controle Walter — baterias, reforma da casa e planilha financeira",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

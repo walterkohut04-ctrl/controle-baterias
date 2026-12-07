@@ -1,5 +1,6 @@
 rules_version = '2';
-// Regras do Firestore — Controle de Baterias (uso pessoal com código de acesso)
+// Regras do Firestore — Controle Walter (uso pessoal com código de acesso)
+// Vale para todos os módulos: baterias, Reforma Casa e Planilha financeira.
 // Troque TROQUE-PELO-SEU-CODIGO pelo seu código (o mesmo que vai digitar no sistema)
 // e cole em Firebase Console > Firestore Database > Regras > Publicar.
 service cloud.firestore {

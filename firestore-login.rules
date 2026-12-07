@@ -1,5 +1,5 @@
 rules_version = '2';
-// Regras do Firestore — Controle de Baterias
+// Regras do Firestore — Controle Walter (modo vários usuários com e-mail e senha)
 // Cole este conteúdo em Firebase Console > Firestore Database > Regras > Publicar
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -50,6 +50,11 @@ service cloud.firestore {
     match /arquivos/{id} {
       allow read, create: if member();
       allow delete: if admin();
+    }
+
+    // Módulos pessoais (Reforma Casa e Planilha financeira): só o administrador lê e grava
+    match /{colecao}/{id} {
+      allow read, write: if admin() && (colecao.matches('obra_.*') || colecao.matches('fin_.*') || colecao.matches('pessoal_.*'));
     }
   }
 }
