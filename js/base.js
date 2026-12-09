@@ -23,6 +23,11 @@ const fmtSize = b => b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/104857
 const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const FORMAS_PGTO = ['Pix','Dinheiro','Cartão de crédito','Cartão de débito','Boleto','Transferência','Cheque'];
 // datas ISO (aaaa-mm-dd)
+const r2 = v => Math.round(v*100)/100;
+const addDias = (s, n) => { const d=new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const DIAS_SEM = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const diaSem = s => DIAS_SEM[(new Date(s+'T12:00:00').getDay()+6)%7];        // 'Seg'…'Dom'
+const inicioSemana = s => addDias(s, -((new Date(s+'T12:00:00').getDay()+6)%7)); // segunda-feira
 const mesDe = s => String(s||'').slice(0,7);                                   // '2026-12'
 const mesNome = k => k ? MESES[+k.slice(5,7)-1]+'/'+k.slice(0,4) : '';        // 'Dez/2026'
 const addMeses = (s, n) => { if(!s) return ''; const [a,m,d]=s.split('-').map(Number); const t=new Date(a, m-1+n, 1); const ult=new Date(t.getFullYear(), t.getMonth()+1, 0).getDate(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(Math.min(d,ult)).padStart(2,'0')}`; };

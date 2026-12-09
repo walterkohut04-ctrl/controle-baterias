@@ -35,6 +35,13 @@ const ETAPAS_SUGERIDAS = [
 ];
 
 /* ---------- cálculos ---------- */
+// diária = lançamento de mão de obra de um profissional por dia (pedreiro, ajudante…)
+const ehDiaria = g => !!g.profissionalId && (g.tipo==='diaria' || /^di[aá]ria/i.test(g.unidade||''));
+const fmtDias = n => n===1 ? '1 dia' : n===0.5 ? '½ dia' : `${String(r2(n)).replace('.',',')} dias`;
+const fazDiaria = (p, data, qtd, extra={}) => ({id:uid(), data, descricao:`Diária — ${p.nome}`, categoria:'Mão de obra', etapaId:'', profissionalId:p.id, fornecedor:'',
+  qtd, unidade:'diária', valorUnit:num(p.valor), valor:r2(qtd*num(p.valor)), pago:false, vencimento:'', dataPagamento:'', formaPgto:'', nf:'', obs:'', tipo:'diaria', criadoEm:Date.now(), ...extra});
+const equipeDiaria = profs => profs.filter(p=>p.ativo!==false && (p.cobranca==='Diária' || /pedreiro|ajudante/i.test(p.funcao||'')))
+  .sort((a,b)=>(/pedreiro/i.test(b.funcao)-/pedreiro/i.test(a.funcao)) || a.nome.localeCompare(b.nome));
 const progEtapa = e => e.status==='concluida' ? 100 : Math.max(0, Math.min(100, num(e.progresso)));
 function calcObra(dados){
   const cfg = {...OBRA_PADRAO, ...((dados.pessoal_config||[]).find(c=>c.id==='obra')||{})};
@@ -79,7 +86,6 @@ function GastoForm({inicial, padrao={}, dados, onSalvar, onCancel}){
     e && e.preventDefault();
     if(!g.descricao.trim()) return toast('Descreva o gasto');
     if(!total) return toast('Informe o valor');
-    if(!g.pago && !g.vencimento) return toast('Informe o vencimento');
     onSalvar({...g, descricao:g.descricao.trim(), qtd:num(g.qtd)||1, valorUnit:num(g.valorUnit), valor:total,
       dataPagamento: g.pago ? (g.dataPagamento||g.data) : '', vencimento: g.pago ? (g.vencimento||'') : g.vencimento}, continuar, files);
     setFiles([]);
@@ -104,7 +110,7 @@ function GastoForm({inicial, padrao={}, dados, onSalvar, onCancel}){
         <button type="button" className={'chip'+(g.pago?' on':'')} onClick={()=>set('pago',true)}>✅ Pago</button>
         <button type="button" className={'chip'+(!g.pago?' on':'')} onClick={()=>set('pago',false)}>⏳ A pagar</button></div></div>
       {g.pago ? <div><label className="lb">Pago em</label><input className="f" type="date" value={g.dataPagamento||g.data} onChange={e=>set('dataPagamento',e.target.value)}/></div>
-              : <div><label className="lb">Vencimento</label><input className="f" type="date" value={g.vencimento||''} onChange={e=>set('vencimento',e.target.value)}/></div>}
+              : <div><label className="lb">Vencimento (opcional)</label><input className="f" type="date" value={g.vencimento||''} onChange={e=>set('vencimento',e.target.value)}/></div>}
       <div><label className="lb">Nº NF / recibo</label><input className="f" value={g.nf||''} onChange={e=>set('nf',e.target.value)}/>
         <div className="small" style={{marginTop:5}}><a href="#" onClick={e=>{e.preventDefault();fRef.current.click();}}>📎 {files.length?`${files.length} arquivo(s)`:'Anexar comprovante'}</a>{files.length>0&&<a href="#" className="muted" style={{marginLeft:6}} onClick={e=>{e.preventDefault();setFiles([]);}}>✕</a>}</div>
         <input ref={fRef} type="file" multiple hidden onChange={e=>{setFiles([...e.target.files]); e.target.value='';}}/></div>
@@ -126,7 +132,9 @@ function ObraPainel({dados, irAba, onFiltro, onNovoGasto}){
   const maxCat = Math.max(1,...porCat.map(x=>x[1]));
   const porProf = Object.entries(somaPor(o.gastos.filter(g=>g.profissionalId),'profissionalId',g=>num(g.valor))).map(([id,v])=>({p:o.profs.find(x=>x.id===id),v})).filter(x=>x.p).sort((a,b)=>b.v-a.v);
   const porMes = Object.entries(somaPor(o.gastos, g=>mesDe(g.data), g=>num(g.valor))).sort().slice(-12).map(([k,v])=>({k, rotulo:MESES[+k.slice(5,7)-1]+'/'+k.slice(2,4), v, dica:`${mesNome(k)}: ${brl(v)}`}));
-  const aPagar = o.gastos.filter(g=>!g.pago).sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||''));
+  const nAPagar = o.gastos.filter(g=>!g.pago).length;
+  const aPagar = o.gastos.filter(g=>!g.pago && !ehDiaria(g)).sort((a,b)=>(a.vencimento||'zz').localeCompare(b.vencimento||'zz'));
+  const diariasAPagar = Object.entries(somaPor(o.gastos.filter(g=>!g.pago && ehDiaria(g)),'profissionalId',g=>num(g.valor))).map(([id,v])=>({p:o.profs.find(x=>x.id===id), v, dias:o.gastos.filter(g=>!g.pago&&ehDiaria(g)&&g.profissionalId===id).reduce((a,g)=>a+num(g.qtd||1),0)})).filter(x=>x.p);
   const ultimos = [...o.gastos].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criadoEm||0)-(a.criadoEm||0)).slice(0,6);
   const vazio = !o.etapas.length && !o.gastos.length;
   return <>
@@ -145,7 +153,7 @@ function ObraPainel({dados, irAba, onFiltro, onNovoGasto}){
       <Kpi l={num(o.cfg.orcamento)?'Orçamento':'Orçamento (soma das etapas)'} v={brl(o.orc)} onClick={()=>irAba(num(o.cfg.orcamento)?'obra':'etapas')}/>
       <Kpi l="Gasto total" v={brl(o.total)} sub={o.orc?`${pct(o.total/o.orc)} do orçamento`:null} onClick={()=>onFiltro({})}/>
       <Kpi l="✅ Pago" v={brl(o.pago)} cor="var(--ok)" onClick={()=>onFiltro({st:'pago'})}/>
-      <Kpi l={`⏳ A pagar (${aPagar.length})`} v={brl(o.aPagar)} cor="var(--warn)" onClick={()=>onFiltro({st:'apagar'})}/>
+      <Kpi l={`⏳ A pagar (${nAPagar})`} v={brl(o.aPagar)} cor="var(--warn)" onClick={()=>onFiltro({st:'apagar'})}/>
       <Kpi l="Saldo do orçamento" v={brl(o.saldo)} cor={o.saldo<0?'var(--bad)':undefined}/>
       <Kpi l="Andamento da obra" v={Math.round(o.prog)+'%'} hl sub={`${o.etapas.filter(e=>e.status==='concluida').length} de ${o.etapas.length} etapas concluídas`} onClick={()=>irAba('etapas')}/>
     </div>
@@ -170,9 +178,11 @@ function ObraPainel({dados, irAba, onFiltro, onNovoGasto}){
     <div className="two">
       <div className="card"><h2>Gastos por mês</h2><Barras itens={porMes} vazio="Sem gastos lançados."/></div>
       <div className="card"><h2>⏳ Próximos pagamentos</h2>
+        {diariasAPagar.map(x=><div key={x.p.id} className="row small" style={{justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid #f0f2f6',flexWrap:'nowrap',cursor:'pointer'}} onClick={()=>irAba('diarias')}>
+          <span>👷 Diárias — {x.p.nome}<br/><span className="muted">{fmtDias(x.dias)} para acertar</span></span><b>{brl(x.v)}</b></div>)}
         {aPagar.length ? aPagar.slice(0,6).map(g=>{ const d=diasAte(g.vencimento); return <div key={g.id} className="row small" style={{justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid #f0f2f6',flexWrap:'nowrap'}}>
           <span>{g.descricao}<br/><span className={d<0?'m-bad':'muted'}>{g.vencimento?`vence ${dataBR(g.vencimento)}${d<0?' (vencido)':d===0?' (hoje)':''}`:'sem vencimento'}</span></span><b>{brl(g.valor)}</b></div>; })
-        : <div className="empty" style={{padding:16}}>Nada a pagar 🎉</div>}
+        : !diariasAPagar.length && <div className="empty" style={{padding:16}}>Nada a pagar 🎉</div>}
         <h2 style={{marginTop:16}}>Últimos lançamentos</h2>
         {ultimos.length ? ultimos.map(g=><div key={g.id} className="row small" style={{justifyContent:'space-between',padding:'5px 0',borderBottom:'1px solid #f0f2f6',flexWrap:'nowrap'}}><span><span style={{color:corCatObra(g.categoria)}}>●</span> {dataBR(g.data)} · {g.descricao}</span><b>{brl(g.valor)}</b></div>) : <div className="muted small">—</div>}
       </div>
@@ -318,6 +328,9 @@ function ProfForm({p, onSalvar, onExcluir}){
       <div className="c2"><label className="lb">Chave Pix</label><input className="f" value={x.pix||''} onChange={e=>set('pix',e.target.value)}/></div>
       <div className="c2"><label className="lb">Forma de cobrança</label><div className="chips">{COBRANCA_OBRA.map(c=><button type="button" key={c} className={'chip'+(x.cobranca===c?' on':'')} onClick={()=>set('cobranca',c)}>{c}</button>)}</div></div>
       <div className="c2"><label className="lb">Valor combinado {x.cobranca==='Diária'?'(por dia)':x.cobranca==='Por m²'?'(por m²)':x.cobranca==='Por hora'?'(por hora)':''}</label><Money value={x.valor} onChange={v=>set('valor',v)} placeholder="0,00"/></div>
+      <div className="c4"><label className="lb">Situação na obra</label><div className="chips">
+        <button type="button" className={'chip'+(x.ativo!==false?' on':'')} onClick={()=>set('ativo',true)}>✅ Trabalhando na obra</button>
+        <button type="button" className={'chip'+(x.ativo===false?' on':'')} onClick={()=>set('ativo',false)}>⏸ Fora da obra (some da lista de diárias)</button></div></div>
       <div className="c4"><label className="lb">Observações (serviços combinados, documentos, indicação…)</label><textarea className="f" rows="2" value={x.obs||''} onChange={e=>set('obs',e.target.value)}/></div>
     </div>
     <div className="row" style={{marginTop:16}}>{onExcluir&&<button type="button" className="btn danger" onClick={onExcluir}>Excluir</button>}<div className="sp"/><button className="btn pri">Salvar</button></div>
@@ -353,6 +366,152 @@ function ObraProfissionais({dados, onFiltro, onNovoGasto, onAnexos}){
           <ClipBtn n={nAnexos[p.id]} title="Contrato, orçamento, documentos" onClick={()=>onAnexos({titulo:`📎 ${p.nome}`, subtitulo:'Orçamentos, contratos, recibos e documentos', filtro:d=>d.profissionalId===p.id, metaBase:{modulo:'obra', profissionalId:p.id}})}/></div>
       </div>; })}</div>
     {edit && <Modal title={edit.id?'Editar profissional':'Novo profissional'} onClose={()=>setEdit(null)}><ProfForm p={edit} onSalvar={salvar} onExcluir={edit.id?()=>excluir(edit):null}/></Modal>}
+  </>;
+}
+
+/* ---------- diárias: lançamento rápido dia a dia + quadro da semana + acerto ---------- */
+function AcertoDiarias({p, diarias, onClose}){
+  const abertas = diarias.filter(g=>g.profissionalId===p.id && !g.pago).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+  const [sel,setSel]=useState(()=>new Set(abertas.map(g=>g.id)));
+  const [dataPg,setDataPg]=useState(hoje()); const [forma,setForma]=useState('Pix');
+  const esc = abertas.filter(g=>sel.has(g.id));
+  const total = r2(esc.reduce((a,g)=>a+num(g.valor),0)), dias = esc.reduce((a,g)=>a+num(g.qtd||1),0);
+  const resumo = esc.length ? `${p.nome} — diárias de ${dataBR(esc[0].data)} a ${dataBR(esc[esc.length-1].data)}: ${fmtDias(dias)} = ${brl(total)}\n`+esc.map(g=>`• ${diaSem(g.data)} ${dataBR(g.data)} — ${fmtDias(num(g.qtd||1))} ${brl(g.valor)}`).join('\n') : '';
+  const tel = String(p.telefone||'').replace(/\D/g,''); const zap = tel.length>=10 ? `https://wa.me/${tel.length<=11?'55'+tel:tel}?text=${encodeURIComponent(resumo)}` : null;
+  const tg = id => setSel(o=>{ const n=new Set(o); n.has(id)?n.delete(id):n.add(id); return n; });
+  async function pagar(){ if(!esc.length) return toast('Selecione as diárias');
+    await store.putMany('obra_gastos', esc.map(g=>({...g, pago:true, dataPagamento:dataPg, formaPgto:forma})));
+    toast(`✅ ${fmtDias(dias)} de ${p.nome} pagos — ${brl(total)}`); onClose(); }
+  return <Modal title={`💰 Acertar diárias — ${p.nome}`} onClose={onClose}>
+    {!abertas.length ? <div className="empty">Nenhuma diária em aberto para {p.nome}. 🎉</div> : <>
+      <div className="row small" style={{marginBottom:6}}><span className="muted">{abertas.length} diária(s) em aberto</span><div className="sp"/>
+        <a href="#" onClick={e=>{e.preventDefault();setSel(new Set(sel.size===abertas.length?[]:abertas.map(g=>g.id)));}}>{sel.size===abertas.length?'desmarcar todas':'marcar todas'}</a></div>
+      <div style={{maxHeight:260,overflow:'auto',border:'1px solid var(--line)',borderRadius:10}}>{abertas.map(g=><label key={g.id} className="row small" style={{padding:'8px 10px',borderBottom:'1px solid #f0f2f6',cursor:'pointer',flexWrap:'nowrap'}}>
+        <input type="checkbox" checked={sel.has(g.id)} onChange={()=>tg(g.id)}/><span style={{width:38}} className="muted">{diaSem(g.data)}</span><span>{dataBR(g.data)}</span><span className="muted">{fmtDias(num(g.qtd||1))}</span><div className="sp"/><b>{brl(g.valor)}</b></label>)}</div>
+      <div className="calc" style={{margin:'12px 0',padding:'10px 14px'}}><div className="small" style={{opacity:.7}}>TOTAL A PAGAR · {fmtDias(dias)}</div><div className="big" style={{fontSize:24}}>{brl(total)}</div></div>
+      {p.pix && <div className="small" style={{marginBottom:10}}>💠 Pix: <b>{p.pix}</b> <a href="#" onClick={e=>{e.preventDefault();navigator.clipboard?.writeText(p.pix).then(()=>toast('Chave Pix copiada'));}}>copiar</a></div>}
+      <div className="fg"><div className="c2"><label className="lb">Pago em</label><input className="f" type="date" value={dataPg} onChange={e=>setDataPg(e.target.value)}/></div>
+        <div className="c2"><label className="lb">Forma</label><div className="chips">{['Pix','Dinheiro','Transferência'].map(x=><button type="button" key={x} className={'chip'+(forma===x?' on':'')} onClick={()=>setForma(x)}>{x}</button>)}</div></div></div>
+      <div className="row" style={{marginTop:14,gap:6}}>
+        <button className="btn sm" onClick={()=>navigator.clipboard?.writeText(resumo).then(()=>toast('Resumo copiado'))}>📋 Copiar resumo</button>
+        {zap && <a className="btn sm" href={zap} target="_blank" rel="noopener">💬 WhatsApp</a>}
+        <div className="sp"/><button className="btn pri" onClick={pagar}>✅ Marcar {brl(total)} como pago</button></div>
+    </>}
+  </Modal>;
+}
+function ObraDiarias({dados, onEditar}){
+  const o = calcObra(dados);
+  const [data,setData] = useState(hoje());
+  const [semana,setSemana] = useState(()=>inicioSemana(hoje()));
+  const [etapaId,setEtapaId] = useState(()=>{ try{ return localStorage.getItem('cw-diaria-etapa')||''; }catch(e){ return ''; } });
+  const [jaPago,setJaPago] = useState(false);
+  const [acerto,setAcerto] = useState(null); const [prof,setProf] = useState(null);
+  useEffect(()=>{ try{ localStorage.setItem('cw-diaria-etapa', etapaId); }catch(e){} },[etapaId]);
+  const diarias = o.gastos.filter(ehDiaria);
+  const equipe = equipeDiaria(o.profs);
+  const dias = Array.from({length:7},(_,i)=>addDias(semana,i));
+  const naSemana = diarias.filter(g=>g.data>=dias[0] && g.data<=dias[6]);
+  const linhas = [...equipe, ...o.profs.filter(p=>!equipe.includes(p) && naSemana.some(g=>g.profissionalId===p.id))];
+  const doDia = (pid,d) => diarias.filter(g=>g.profissionalId===pid && g.data===d);
+  const qtdDia = (pid,d) => doDia(pid,d).reduce((a,g)=>a+num(g.qtd||1),0);
+  const extra = () => ({etapaId, pago:jaPago, dataPagamento:'', formaPgto:jaPago?'Pix':''});
+
+  async function lancar(p, qtd, d=data){
+    if(!num(p.valor)){ toast(`Defina o valor da diária de ${p.nome}`); return setProf(p); }
+    await store.put('obra_gastos', {...fazDiaria(p, d, qtd, extra()), dataPagamento: jaPago?d:''});
+    toast(`✔ ${qtd===1?'Diária':'½ diária'} de ${p.nome} — ${diaSem(d)} ${dataBR(d)} · ${brl(qtd*num(p.valor))}`);
+  }
+  async function lancarTodos(){
+    const pend = equipe.filter(p=>num(p.valor) && !qtdDia(p.id,data));
+    if(!pend.length) return toast(equipe.some(p=>!num(p.valor)) ? 'Defina o valor da diária no cadastro' : 'Todos já lançados neste dia');
+    await store.putMany('obra_gastos', pend.map((p,i)=>({...fazDiaria(p, data, 1, extra()), id:uid()+i, dataPagamento: jaPago?data:''})));
+    toast(`✔ ${pend.length} diária(s) lançadas — ${diaSem(data)} ${dataBR(data)}`);
+  }
+  async function remover(p, d){
+    const gs = doDia(p.id,d); if(!gs.length) return;
+    if(gs.some(g=>g.pago) && !confirm(`A diária de ${p.nome} em ${dataBR(d)} já está paga. Remover mesmo assim?`)) return;
+    for (const g of gs) await store.del('obra_gastos', g.id);
+    toast(`Diária de ${p.nome} em ${dataBR(d)} removida`);
+  }
+  // toque no quadro: vazio → dia inteiro → ½ dia → vazio
+  async function celula(p, d){
+    const gs = doDia(p.id,d), q = qtdDia(p.id,d);
+    if(!gs.length) return lancar(p, 1, d);
+    if(gs.length===1 && q===1){ if(gs[0].pago && !confirm('Esta diária já está paga. Mudar para ½ dia?')) return;
+      return store.put('obra_gastos', {...gs[0], qtd:0.5, valor:r2(0.5*num(gs[0].valorUnit))}); }
+    if(gs.length===1 && q===0.5) return remover(p, d);
+    onEditar(gs[0]);   // lançamentos com várias diárias juntas: abre para editar
+  }
+  async function salvaProf(x){ await store.put('obra_profissionais', {...x, id:x.id||uid(), criadoEm:x.criadoEm||Date.now()}); setProf(null); toast('Profissional salvo'); }
+
+  const semDias = naSemana.reduce((a,g)=>a+num(g.qtd||1),0), semValor = naSemana.reduce((a,g)=>a+num(g.valor),0);
+  const abertas = diarias.filter(g=>!g.pago);
+  const pagoTotal = diarias.filter(g=>g.pago).reduce((a,g)=>a+num(g.valor),0);
+  const ehHoje = data===hoje();
+  const celTxt = q => q===0 ? '' : q===1 ? '✓' : q===0.5 ? '½' : String(r2(q)).replace('.',',');
+  return <>
+    <div className="row" style={{marginBottom:12}}>
+      <div><h1>Diárias</h1><div className="sub" style={{margin:0}}>Pedreiro, ajudante e equipe — lance cada dia com um toque e acerte no fim da semana</div></div><div className="sp"/>
+      <button className="btn" onClick={()=>setProf({nome:'',funcao:'Ajudante',telefone:'',pix:'',cobranca:'Diária',valor:0,obs:'',ativo:true})}>＋ Pedreiro / ajudante</button>
+    </div>
+
+    <div className="card" style={{borderTop:'4px solid var(--accent)'}}>
+      <div className="row" style={{marginBottom:6}}>
+        <h2 style={{margin:0}}>📅 Lançar dia</h2><div className="sp"/>
+        <div className="chips"><button className={'chip'+(data===addDias(hoje(),-1)?' on':'')} onClick={()=>setData(addDias(hoje(),-1))}>Ontem</button><button className={'chip'+(ehHoje?' on':'')} onClick={()=>setData(hoje())}>Hoje</button></div>
+        <input className="f" type="date" style={{width:'auto'}} value={data} onChange={e=>e.target.value&&setData(e.target.value)}/>
+      </div>
+      <div className="small muted" style={{marginBottom:4}}>{new Date(data+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'})}{ehHoje?' (hoje)':''}</div>
+      {!equipe.length && <div className="empty" style={{padding:14}}>Nenhum pedreiro ou ajudante cadastrado. <a href="#" onClick={e=>{e.preventDefault();setProf({nome:'',funcao:'Pedreiro',telefone:'',pix:'',cobranca:'Diária',valor:0,obs:'',ativo:true});}}>Cadastrar agora</a></div>}
+      {equipe.map(p=>{ const q=qtdDia(p.id,data); const pg=doDia(p.id,data).some(g=>g.pago);
+        return <div key={p.id} className="drow">
+          <span className="mi" style={{background:q?'var(--ok)':'#2f6fb3',width:34,height:34,fontSize:16}}>{q?'✓':'👷'}</span>
+          <div style={{flex:1,minWidth:0}}><b>{p.nome}</b><div className="small muted">{p.funcao} · {num(p.valor)?`${brl(p.valor)}/dia`:<a href="#" onClick={e=>{e.preventDefault();setProf(p);}}>definir valor da diária</a>}</div></div>
+          {q>0 ? <><span className={'pill '+(pg?'p-ok':'p-warn')}>{q===1?'✓ Dia lançado':q===0.5?'✓ ½ dia':`✓ ${fmtDias(q)}`} · {brl(doDia(p.id,data).reduce((a,g)=>a+num(g.valor),0))}</span>
+                   <button className="ib" title="Desfazer" onClick={()=>remover(p,data)}>✕</button></>
+               : <><button className="btn sm" title="Meia diária" onClick={()=>lancar(p,0.5)}>½</button><button className="btn pri" onClick={()=>lancar(p,1)}>＋ Dia</button></>}
+        </div>; })}
+      {equipe.length>0 && <div className="row" style={{marginTop:12,gap:8}}>
+        <select className="f" style={{width:'auto',maxWidth:260}} value={etapaId} onChange={e=>setEtapaId(e.target.value)} title="Etapa em que estão trabalhando"><option value="">Etapa: — sem etapa —</option>{o.etapas.map(e=><option key={e.id} value={e.id}>Etapa: {e.ordem}. {e.nome}</option>)}</select>
+        <div className="chips"><button className={'chip'+(!jaPago?' on':'')} onClick={()=>setJaPago(false)}>⏳ Pagar no acerto</button><button className={'chip'+(jaPago?' on':'')} onClick={()=>setJaPago(true)}>✅ Pago no dia</button></div>
+        <div className="sp"/>
+        {equipe.length>1 && <button className="btn dark" onClick={lancarTodos}>✔ Lançar todos ({equipe.filter(p=>!qtdDia(p.id,data)).length})</button>}
+      </div>}
+    </div>
+
+    <div className="kgrid">
+      <Kpi l="Dias na semana" v={fmtDias(semDias).replace(' dias','').replace(' dia','')} sub={`${dataBR(dias[0]).slice(0,5)} a ${dataBR(dias[6]).slice(0,5)}`}/>
+      <Kpi l="Custo da semana" v={brl(semValor)}/>
+      <Kpi l={`⏳ A pagar (${fmtDias(abertas.reduce((a,g)=>a+num(g.qtd||1),0))})`} v={brl(abertas.reduce((a,g)=>a+num(g.valor),0))} cor="var(--warn)"/>
+      <Kpi l="✅ Já pago em diárias" v={brl(pagoTotal)} cor="var(--ok)"/>
+    </div>
+
+    <div className="card">
+      <div className="row" style={{marginBottom:8}}><h2 style={{margin:0}}>Quadro da semana</h2><div className="sp"/>
+        <div className="mesnav"><button className="btn sm" onClick={()=>setSemana(addDias(semana,-7))}>◀</button><b style={{minWidth:120}}>{dataBR(dias[0]).slice(0,5)} – {dataBR(dias[6]).slice(0,5)}</b><button className="btn sm" onClick={()=>setSemana(addDias(semana,7))}>▶</button>
+          {semana!==inicioSemana(hoje()) && <a href="#" className="small" onClick={e=>{e.preventDefault();setSemana(inicioSemana(hoje()));}}>esta semana</a>}</div></div>
+      {linhas.length ? <div className="scroll"><table className="dgrid">
+        <thead><tr><th><span className="dg-lbl">Profissional</span></th>{dias.map(d=><th key={d} className={'c'+(d===hoje()?' hj':'')}>{diaSem(d)}<div className="small" style={{fontWeight:400}}>{d.slice(8,10)}</div></th>)}<th className="n dg-sem">Semana</th></tr></thead>
+        <tbody>{linhas.map(p=>{ const gs=naSemana.filter(g=>g.profissionalId===p.id); const sd=gs.reduce((a,g)=>a+num(g.qtd||1),0), sv=gs.reduce((a,g)=>a+num(g.valor),0);
+          return <tr key={p.id}><td className="nm"><b>{p.nome.split(' ')[0]}</b><div className="small muted">{p.funcao}</div></td>
+            {dias.map(d=>{ const q=qtdDia(p.id,d); const pg=q>0 && doDia(p.id,d).every(g=>g.pago);
+              return <td key={d} className="c"><button className={'dcb'+(q?(pg?' pg':' on'):'')+(d===hoje()?' hj':'')} title={q?`${fmtDias(q)}${pg?' (pago)':' (a pagar)'} — toque para mudar`:'Toque para lançar a diária'} onClick={()=>celula(p,d)}>{celTxt(q)}</button></td>; })}
+            <td className="n dg-sem"><b>{sd?fmtDias(sd):'—'}</b>{sv>0&&<div className="small muted">{brl(sv)}</div>}</td></tr>; })}</tbody>
+        <tfoot><tr><td className="small muted">R$/dia</td>{dias.map(d=>{ const v=naSemana.filter(g=>g.data===d).reduce((a,g)=>a+num(g.valor),0); return <td key={d} className="c small">{v?brl0(v).replace(/\s?R\$\s?/,''):''}</td>; })}<td className="n dg-sem"><b>{brl(semValor)}</b></td></tr></tfoot>
+      </table></div> : <div className="empty">Nenhum profissional de diária.</div>}
+      <div className="small muted" style={{marginTop:8}}>Toque num quadradinho para lançar: vazio → ✓ dia inteiro → ½ dia → apagar. <span style={{color:'var(--warn)'}}>■</span> a pagar · <span style={{color:'var(--ok)'}}>■</span> pago</div>
+    </div>
+
+    <div className="card"><h2>💰 Acerto por profissional</h2>
+      {linhas.length ? linhas.map(p=>{ const ab=abertas.filter(g=>g.profissionalId===p.id); const v=ab.reduce((a,g)=>a+num(g.valor),0), dd=ab.reduce((a,g)=>a+num(g.qtd||1),0);
+        return <div key={p.id} className="drow"><div style={{flex:1}}><b>{p.nome}</b><div className="small muted">{ab.length?`${fmtDias(dd)} em aberto desde ${dataBR(ab.map(g=>g.data).sort()[0])}`:'tudo pago'}</div></div>
+          <b style={{color:v?'var(--warn)':'var(--ok)'}}>{brl(v)}</b>
+          <button className="btn sm pri" disabled={!ab.length} onClick={()=>setAcerto(p)}>💰 Acertar</button></div>; })
+      : <div className="muted small">—</div>}
+    </div>
+
+    {acerto && <AcertoDiarias p={acerto} diarias={diarias} onClose={()=>setAcerto(null)}/>}
+    {prof && <Modal title={prof.id?'Editar profissional':'Novo pedreiro / ajudante'} onClose={()=>setProf(null)}><ProfForm p={prof} onSalvar={salvaProf}/></Modal>}
   </>;
 }
 
@@ -393,11 +552,12 @@ function ModuloObra({aba, irAba, navSeq, dados}){
   }
   return <>
     {aba==='painel' && <ObraPainel dados={dados} irAba={irAba} onFiltro={verGastos} onNovoGasto={()=>setNovo({})}/>}
+    {aba==='diarias' && <ObraDiarias dados={dados} onEditar={setEdit}/>}
     {aba==='etapas' && <ObraEtapas dados={dados} onFiltro={verGastos} onNovoGasto={p=>setNovo(p)} onAnexos={setAnexos}/>}
     {aba==='gastos' && <ObraGastos dados={dados} filtro={filtro} onEditar={setEdit} onNovoGasto={p=>setNovo(p||{})} onAnexos={setAnexos}/>}
     {aba==='profissionais' && <ObraProfissionais dados={dados} onFiltro={verGastos} onNovoGasto={p=>setNovo(p)} onAnexos={setAnexos}/>}
     {aba==='obra' && <ObraDados dados={dados} onAnexos={setAnexos}/>}
-    <button className="fab" onClick={()=>setNovo({})} aria-label="Lançar gasto">+</button>
+    {aba!=='diarias' && <button className="fab" onClick={()=>setNovo({})} aria-label="Lançar gasto">+</button>}
     {novo && <Modal title="Lançar gasto da obra" wide onClose={()=>setNovo(null)}><GastoForm padrao={novo} dados={dados} onSalvar={salvarGasto} onCancel={()=>setNovo(null)}/></Modal>}
     {edit && <Modal title="Editar gasto" wide onClose={()=>setEdit(null)}><GastoForm inicial={edit} dados={dados} onSalvar={salvarGasto} onCancel={()=>setEdit(null)}/></Modal>}
     {anexos && <AnexosModal {...anexos} docs={dados.pessoal_docs} a={ANEXO_PES} onClose={()=>setAnexos(null)}/>}
@@ -408,14 +568,15 @@ const MOD_OBRA = {
   id:'obra', num:2, nome:'Reforma Casa', icone:'🏗️', cor:'#2f6fb3',
   desc:'Etapas da reforma, custos da obra, profissionais e materiais',
   privado:true, colecoes:[...COLS_OBRA, 'pessoal_config', 'pessoal_docs'],
-  abas: () => [['painel','Painel','📊'], ['etapas','Etapas','🧱'], ['gastos','Gastos','🧾'], ['profissionais','Profissionais','👷'], ['obra','Dados da obra','⚙️']],
-  abasCelular: ['painel','etapas','gastos','profissionais','obra'],
+  abas: () => [['painel','Painel','📊'], ['diarias','Diárias','📅'], ['etapas','Etapas','🧱'], ['gastos','Gastos','🧾'], ['profissionais','Profissionais','👷'], ['obra','Dados da obra','⚙️']],
+  abasCelular: ['painel','diarias','etapas','gastos','profissionais','obra'],
   Componente: ModuloObra,
   resumo: dados => {
     const o = calcObra(dados);
     return [
       {l:'Gasto total', v:brl(o.total)+(o.orc?` (${pct(o.total/o.orc)})`:''), aba:'gastos'},
       {l:`⏳ A pagar`, v:brl(o.aPagar), cor:o.aPagar?'var(--warn)':undefined, aba:'gastos'},
+      {l:'📅 Diárias a acertar', v:brl(o.gastos.filter(g=>!g.pago&&ehDiaria(g)).reduce((a,g)=>a+num(g.valor),0)), aba:'diarias'},
       {l:'Andamento', v:o.etapas.length?`${Math.round(o.prog)}% · ${o.etapas.filter(e=>e.status==='concluida').length}/${o.etapas.length} etapas`:'etapas não cadastradas', aba:'etapas'},
     ];
   },

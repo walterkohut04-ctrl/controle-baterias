@@ -11,7 +11,6 @@ const CATS_FIN = [
 ];
 const corCatFin = c => (CATS_FIN.find(x=>x[0]===c)||[0,'#94a3b8'])[1];
 const TIPOS_CONTA = [['avulsa','Única'],['parcela','Parcelada'],['fixa','Fixa mensal']];
-const r2 = v => Math.round(v*100)/100;
 
 /* ---------- cálculos ---------- */
 const contaVencida = c => c.status!=='pago' && c.vencimento && diasAte(c.vencimento)<0;
