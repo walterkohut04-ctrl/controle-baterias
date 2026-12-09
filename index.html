@@ -150,6 +150,16 @@ a.logo{color:#fff;text-decoration:none}
 .mesnav{display:flex;align-items:center;gap:6px}
 .mesnav b{min-width:92px;text-align:center}
 tr.venc td{background:#fff7f6} tr.pago td{color:var(--muted)}
+.drow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f0f2f6}
+.drow:last-child{border-bottom:0}
+.dgrid th.c,.dgrid td.c{text-align:center;padding:5px 2px}
+.dgrid th.hj{color:var(--accent)}
+.dgrid td.nm{white-space:nowrap;padding-right:8px}
+.dcb{width:36px;height:32px;border-radius:8px;border:1.5px dashed #cfd6e2;background:#fff;cursor:pointer;font-weight:700;font-size:15px;color:var(--ink2)}
+.dcb:hover{border-color:var(--accent)}
+.dcb.hj{border-color:var(--accent)}
+.dcb.on{border:0;background:var(--warnbg);color:var(--warn)}
+.dcb.pg{border:0;background:var(--okbg);color:var(--ok)}
 .loan{border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:14px;margin-bottom:12px}
 .parcs{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
 .parcs span{font-size:11px;border-radius:6px;padding:2px 6px;background:#eef1f6;color:var(--ink2)}
@@ -160,6 +170,11 @@ tr.venc td{background:#fff7f6} tr.pago td{color:var(--muted)}
   .modmenu{position:fixed;left:8px;right:8px;top:58px;min-width:0}
   .who .nm{display:none}
   .kpis .kpi .v{font-size:18px}
+  .dcb{width:30px;height:32px;font-size:14px}
+  .dgrid td.nm .small,.dgrid .dg-sem,.dgrid .dg-lbl{display:none}
+  .dgrid th.c,.dgrid td.c{padding:4px 1px}
+  .dgrid td.nm{padding:6px 4px 6px 0;max-width:64px;overflow:hidden;text-overflow:ellipsis}
+  .dgrid tfoot td.c{font-size:10px}
 }
 </style>
 <script src="firebase-config.js"></script>
@@ -174,10 +189,10 @@ tr.venc td{background:#fff7f6} tr.pago td{color:var(--muted)}
 <body>
 <div id="root"><div style="padding:40px;text-align:center;color:#8a93a6">Carregando Controle Walter…</div></div>
 <!-- Módulos do sistema (a ordem importa: base primeiro, app por último) -->
-<script type="text/babel" data-presets="react" src="js/base.js?v=3.0"></script>
-<script type="text/babel" data-presets="react" src="js/baterias.js?v=3.0"></script>
-<script type="text/babel" data-presets="react" src="js/obra.js?v=3.0"></script>
-<script type="text/babel" data-presets="react" src="js/financas.js?v=3.0"></script>
-<script type="text/babel" data-presets="react" src="js/app.js?v=3.0"></script>
+<script type="text/babel" data-presets="react" src="js/base.js?v=3.1"></script>
+<script type="text/babel" data-presets="react" src="js/baterias.js?v=3.1"></script>
+<script type="text/babel" data-presets="react" src="js/obra.js?v=3.1"></script>
+<script type="text/babel" data-presets="react" src="js/financas.js?v=3.1"></script>
+<script type="text/babel" data-presets="react" src="js/app.js?v=3.1"></script>
 </body>
 </html>

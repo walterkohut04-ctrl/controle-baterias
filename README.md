@@ -44,6 +44,7 @@ Criado a partir da planilha `Baterias_Full.xlsx`, aba **Jun.** (17 vendas e a ta
 | Aba | Para quê |
 |---|---|
 | **Painel** | Orçamento × gasto total, pago, a pagar, saldo do orçamento, andamento da obra (%); orçado × gasto por etapa; gastos por categoria, por profissional e por mês; próximos pagamentos. |
+| **Diárias** | Pedreiro, ajudante e equipe numa tela só: **＋ Dia** (ou **½**) lança a diária de hoje com um toque, **Lançar todos** marca a equipe inteira, **Ontem**/data para dias anteriores. Quadro da semana (toque no quadradinho: ✓ → ½ → apagar), custo da semana e **Acerto** por profissional (marca as diárias em aberto como pagas, com resumo para WhatsApp e chave Pix). As diárias entram em Gastos e no Painel como mão de obra. |
 | **Etapas** | Lista da reforma em ordem (carregue as **etapas sugeridas** e ajuste): status (a fazer / em andamento / concluída), % de andamento, valor orçado, datas previstas, responsável, fotos e documentos da etapa (📎). |
 | **Gastos** | Lançamentos com data, categoria (mão de obra, material, projeto/arquiteto, taxas, locação, frete/entulho…), etapa, profissional, loja, **quantidade × valor unitário** (ex.: 5 diárias × R$ 250), pago / a pagar com vencimento, forma de pagamento, NF/recibo e comprovante anexado. Filtros, busca e exportar Excel. |
 | **Profissionais** | Pedreiro, ajudante, arquiteto, eletricista, lojas… com telefone/WhatsApp, Pix, forma de cobrança (diária, empreitada, m²…) e valor combinado. Ao lançar uma diária, o valor vem do cadastro. Mostra quanto já foi pago a cada um. |
