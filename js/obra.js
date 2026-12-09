@@ -40,7 +40,7 @@ const ehDiaria = g => !!g.profissionalId && (g.tipo==='diaria' || /^di[aá]ria/i
 const fmtDias = n => n===1 ? '1 dia' : n===0.5 ? '½ dia' : `${String(r2(n)).replace('.',',')} dias`;
 const fazDiaria = (p, data, qtd, extra={}) => ({id:uid(), data, descricao:`Diária — ${p.nome}`, categoria:'Mão de obra', etapaId:'', profissionalId:p.id, fornecedor:'',
   qtd, unidade:'diária', valorUnit:num(p.valor), valor:r2(qtd*num(p.valor)), pago:false, vencimento:'', dataPagamento:'', formaPgto:'', nf:'', obs:'', tipo:'diaria', criadoEm:Date.now(), ...extra});
-const equipeDiaria = profs => profs.filter(p=>p.ativo!==false && (p.cobranca==='Diária' || /pedreiro|ajudante/i.test(p.funcao||'')))
+const equipeDiaria = profs => profs.filter(p=>p.ativo!==false && !/loja/i.test(p.funcao||'') && (p.cobranca==='Diária' || /pedreiro|ajudante/i.test(p.funcao||'')))
   .sort((a,b)=>(/pedreiro/i.test(b.funcao)-/pedreiro/i.test(a.funcao)) || a.nome.localeCompare(b.nome));
 const progEtapa = e => e.status==='concluida' ? 100 : Math.max(0, Math.min(100, num(e.progresso)));
 function calcObra(dados){
@@ -475,7 +475,7 @@ function ObraDiarias({dados, onEditar}){
         <select className="f" style={{width:'auto',maxWidth:260}} value={etapaId} onChange={e=>setEtapaId(e.target.value)} title="Etapa em que estão trabalhando"><option value="">Etapa: — sem etapa —</option>{o.etapas.map(e=><option key={e.id} value={e.id}>Etapa: {e.ordem}. {e.nome}</option>)}</select>
         <div className="chips"><button className={'chip'+(!jaPago?' on':'')} onClick={()=>setJaPago(false)}>⏳ Pagar no acerto</button><button className={'chip'+(jaPago?' on':'')} onClick={()=>setJaPago(true)}>✅ Pago no dia</button></div>
         <div className="sp"/>
-        {equipe.length>1 && <button className="btn dark" onClick={lancarTodos}>✔ Lançar todos ({equipe.filter(p=>!qtdDia(p.id,data)).length})</button>}
+        {equipe.length>1 && <button className="btn dark" onClick={lancarTodos}>✔ Lançar todos ({equipe.filter(p=>num(p.valor) && !qtdDia(p.id,data)).length})</button>}
       </div>}
     </div>
 
